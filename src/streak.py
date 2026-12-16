@@ -1,7 +1,7 @@
 """Draws assets/streak.svg and streak-mobile.svg from real commits.  python src/streak.py
 Counts commits on the default branch of my public, non-fork repos, by date in India.
 SKIP lists repos left out of the count."""
-import json, os, sys, urllib.request
+import json, os, sys, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone, date
 from kit import *
 from panels import flame, FLICK
@@ -23,10 +23,13 @@ def commit_days(since):
         j = api(f"/users/{USER}/repos?per_page=100&page={page}"); repos += j; page += 1
         if len(j) < 100: break
     for r in repos:
-        if r["fork"] or r["name"] in SKIP or not r["size"]: continue
+        if r["fork"] or r["name"] in SKIP: continue
         page = 1
         while True:
-            j = api(f"/repos/{USER}/{r['name']}/commits?per_page=100&page={page}&since={since.isoformat()}T00:00:00Z")
+            try: j = api(f"/repos/{USER}/{r['name']}/commits?per_page=100&page={page}&since={since.isoformat()}T00:00:00Z")
+            except urllib.error.HTTPError as e:
+                if e.code == 409: break   # empty repo
+                raise
             for c in j:
                 if (c["author"] or {}).get("login") in AUTHORS:
                     d = datetime.fromisoformat(c["commit"]["author"]["date"].replace("Z", "+00:00")).astimezone(IST).date()
